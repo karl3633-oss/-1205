@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설문 응답 실시간 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#fff; --ink:#111827; --ink2:#374151; --muted:#6b7280; --line:#e6e8ef;
+    --accent:#6d5efc; --accent-soft:#efedff; --green:#10b981; --green-soft:#e7f8f1; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Malgun Gothic",sans-serif;font-size:14px;line-height:1.5}
+  a{color:inherit}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 20px 60px}
+
+  /* 상단 바 */
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(245,246,250,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .topbar .wrap{display:flex;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700}
+  .logo{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#8b7bff,#5b4bf0);display:grid;place-items:center;color:#fff;font-size:16px}
+  .live{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--green-soft);color:#047857;font-size:12px;font-weight:600}
+  .live .dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+  .live.off{background:#fdecec;color:#b91c1c}.live.off .dot{background:#ef4444;animation:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.5)}70%{box-shadow:0 0 0 7px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+  .sync{color:var(--muted);font-size:12px}
+  .spacer{flex:1}
+  .search{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-width:240px}
+  .search input{border:0;outline:0;width:100%;background:transparent}
+  .icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;display:grid;place-items:center}
+  .icon-btn:hover{background:#f0f1f6}
+  .spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+  h1{font-size:28px;margin:26px 0 4px;letter-spacing:-.02em}
+  .sub{color:var(--muted);margin:0 0 16px}
+  .demo-banner{background:#fff7e6;border:1px solid #fde3a7;color:#92400e;border-radius:12px;padding:10px 14px;margin:16px 0 0;font-size:13px}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .select{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;min-width:160px}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+  .btn:hover{background:#f0f1f6}
+  .btn.dark{background:#111827;color:#fff;border-color:#111827}.btn.dark:hover{background:#1f2937}
+  .chip-filter{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:6px 12px;font-weight:600;cursor:pointer;border:0}
+
+  .grid{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(4,1fr)}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:1000px){.g4{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr}}
+  @media(max-width:680px){.g4,.g2,.g3{grid-template-columns:1fr}.search{min-width:0;flex:1}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .section{margin-top:16px}
+  .card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .card-t{font-weight:700;font-size:15px}
+  .card-s{color:var(--muted);font-size:12px;margin-bottom:12px}
+  .pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+  .pill.g{background:var(--green-soft);color:#047857}
+  .pill.gray{background:#f1f2f6;color:var(--muted)}
+
+  .kpi .label{font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700;margin-top:6px}
+  .kpi .val{display:flex;align-items:baseline;gap:8px;margin:2px 0 6px}
+  .kpi .num{font-size:32px;font-weight:800;letter-spacing:-.02em}
+  .kpi svg{width:100%;height:56px;display:block}
+
+  .summary h3{margin:8px 0 10px;font-size:17px}
+  .summary ul{margin:0 0 14px;padding-left:18px;color:var(--ink2)}
+  .summary li{margin:3px 0}
+  .mini{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fafbfd}
+  .mini .who{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;margin-bottom:6px}
+  .mini p{margin:0;color:var(--ink2);font-size:13px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+
+  .cloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 14px;padding:18px 10px;border-radius:12px;background:#fafbfd;min-height:140px}
+  .cloud button{border:0;background:transparent;cursor:pointer;font-weight:700;line-height:1.15;padding:2px 4px;border-radius:6px}
+  .cloud button:hover{background:#eef0f6}
+  .cloud button.on{background:var(--accent);color:#fff!important}
+  .cloud sup{font-size:10px;color:var(--muted);font-weight:500;margin-left:1px}
+  .cloud button.on sup{color:#e5e7ff}
+
+  .chart svg{width:100%;display:block}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:12px;color:var(--ink2);margin-top:8px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+
+  .hbar{margin:10px 0}
+  .hbar .row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+  .hbar .track{height:9px;border-radius:99px;background:#eef0f5;overflow:hidden}
+  .hbar .fill{height:100%;border-radius:99px;transition:width .6s}
+
+  .cluster{cursor:pointer;transition:transform .15s,box-shadow .15s}
+  .cluster:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,24,40,.08)}
+  .cluster.on{outline:2px solid var(--accent)}
+  .cluster .name{display:flex;align-items:center;gap:8px;font-weight:700}
+  .cluster .name i{width:9px;height:9px;border-radius:50%}
+  .cluster .kw{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+  .tag{font-size:11.5px;background:#f1f2f6;color:var(--ink2);padding:3px 8px;border-radius:7px;border:0;cursor:pointer}
+  .tag:hover{background:#e6e8f0}
+
+  .list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:28px 0 12px}
+  .list-head h2{margin:0;font-size:18px}
+  .resp{display:flex;flex-direction:column;gap:10px;position:relative}
+  .resp.new{animation:flash 2.2s ease 2;border-color:#b7aefc}
+  @keyframes flash{0%,100%{box-shadow:0 0 0 0 rgba(109,94,252,0)}50%{box-shadow:0 0 0 5px rgba(109,94,252,.18)}}
+  .resp .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .resp .nm{font-weight:800;font-size:15px}
+  .resp .meta{font-size:12px;color:var(--muted)}
+  .resp .badges{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+  .gist{background:#f7f6ff;border-left:3px solid var(--accent);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--ink2)}
+  .qa{font-size:13px}
+  .qa .q{color:var(--muted);font-size:12px;display:flex;gap:6px;align-items:center}
+  .qa .q b{display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:5px;background:var(--accent-soft);color:var(--accent);font-size:10.5px}
+  .qa .a{margin:2px 0 0 23px;white-space:pre-wrap;word-break:break-word}
+  .resp .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:6px;border-top:1px dashed var(--line)}
+  .resp .foot .tags{display:flex;gap:5px;flex-wrap:wrap}
+  .link-btn{font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:5px 10px;border-radius:8px;text-decoration:none;white-space:nowrap}
+  .empty{text-align:center;color:var(--muted);padding:40px 0}
+  .more{display:block;margin:16px auto 0}
+
+  .toast{position:fixed;right:20px;bottom:20px;background:#111827;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);opacity:0;transform:translateY(10px);transition:.3s;pointer-events:none;z-index:50;font-size:13px}
+  .toast.show{opacity:1;transform:none}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:18px;width:min(620px,100%);max-height:90vh;overflow:auto;padding:22px}
+  .modal h3{margin:0 0 4px}
+  .field{margin-top:14px}
+  .field label{display:block;font-weight:600;font-size:13px;margin-bottom:6px}
+  .field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:0}
+  .field input:focus,.field textarea:focus{border-color:var(--accent)}
+  .field textarea{min-height:70px;resize:vertical}
+  .modal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  .err{color:#b91c1c;font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand"><div class="logo">✦</div><span>통합 대시보드</span></div>
+    <span id="live" class="live"><span class="dot"></span><span id="liveText">실시간 연동</span></span>
+    <span class="sync">최종 동기화 <b id="syncTime">-</b></span>
+    <div class="spacer"></div>
+    <label class="search">🔍<input id="search" placeholder="이름·도구·키워드 검색…" autocomplete="off"></label>
+    <button class="icon-btn" id="refreshBtn" title="지금 새로고침">⟳</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="demoBanner" class="demo-banner" hidden>미리보기 모드입니다. 예시 데이터로 표시되며, Apps Script 웹앱으로 배포하면 실제 설문 응답 시트가 연결됩니다.</div>
+  <h1 id="title">설문 응답 실시간 대시보드</h1>
+  <p class="sub" id="subtitle"></p>
+
+  <div class="toolbar">
+    <select id="clusterSel" class="select"><option value="all">전체 유형</option></select>
+    <select id="sortSel" class="select">
+      <option value="new">최신순</option>
+      <option value="old">오래된순</option>
+      <option value="long">내용 많은 순</option>
+    </select>
+    <a id="formBtn" class="btn" target="_blank" rel="noopener" hidden>↗ 구글 설문 응답하기</a>
+    <button id="addBtn" class="btn dark" hidden>＋ 바로 등록</button>
+  </div>
+
+  <!-- KPI -->
+  <section class="grid g4" id="kpis"></section>
+
+  <!-- 핵심 요약 -->
+  <section class="card section summary" id="summary"></section>
+
+  <!-- 워드클라우드 -->
+  <section class="card section">
+    <div class="card-h"><div class="card-t">실시간 키워드 워드 클라우드</div><span class="pill" id="cloudCount">-</span></div>
+    <div class="card-s">단어를 누르면 그 키워드가 들어간 응답만 아래에 보여줍니다.</div>
+    <div class="cloud" id="cloud"></div>
+  </section>
+
+  <!-- 차트 -->
+  <section class="grid g2 section">
+    <div class="card chart">
+      <div class="card-h"><div class="card-t">유형별 응답 수</div></div>
+      <div class="card-s">응답 내용의 키워드로 자동 분류한 결과</div>
+      <div id="barChart"></div>
+    </div>
+    <div class="card chart">
+      <div class="card-h"><div class="card-t">유형별 점유율</div></div>
+      <div class="card-s">상위 유형과 기타</div>
+      <div id="donut"></div>
+    </div>
+  </section>
+
+  <!-- 선택형 문항 분포 -->
+  <section class="card section" id="choiceCard" hidden>
+    <div class="card-h"><div class="card-t">선택형 문항 응답 분포</div></div>
+    <div class="card-s">보기 수가 적은 문항을 자동으로 찾아 집계합니다.</div>
+    <div class="grid g2" id="choices"></div>
+  </section>
+
+  <!-- 군집 카드 -->
+  <section class="section">
+    <div class="card-h" style="margin:22px 0 10px"><div class="card-t" style="font-size:18px">응답 유형 (자동 분류)</div></div>
+    <div class="grid g3" id="clusters"></div>
+  </section>
+
+  <!-- 응답 목록 -->
+  <div class="list-head">
+    <h2>응답 카드 <span class="pill gray" id="listCount">0건</span></h2>
+    <div id="activeFilters"></div>
+  </div>
+  <section class="grid g2" id="list"></section>
+  <button class="btn more" id="moreBtn" hidden>더 보기</button>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-bg" id="modalBg">
+  <form class="modal" id="modal">
+    <h3>바로 등록</h3>
+    <div class="card-s">저장하면 응답 시트에 한 줄로 추가되고 대시보드에 즉시 반영됩니다.</div>
+    <div id="fields"></div>
+    <div class="err" id="formErr"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="cancelBtn">취소</button>
+      <button type="submit" class="btn dark" id="saveBtn">저장</button>
+    </div>
+  </form>
+</div>
+
+<script>
+/* =========================================================
+   서버 연결 (Apps Script) — 배포 전에는 예시 데이터로 동작
+   ========================================================= */
+const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
+
+function call(fn, arg) {
+  return new Promise((resolve, reject) => {
+    if (!IS_GAS) { try { resolve(Demo[fn](arg)); } catch (e) { reject(e); } return; }
+    const r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    arg === undefined ? r[fn]() : r[fn](arg);
+  });
+}
+
+/* ========================= 상태 ========================= */
+const S = {
+  data: null, an: null, sig: '', seen: null, newIds: new Set(),
+  cluster: 'all', keyword: '', search: '', sort: 'new',
+  limit: 24, timer: null, refresh: 5, configured: false, loading: false
+};
+const PALETTE = ['#6d5efc','#3b82f6','#10b981','#f59e0b','#ec4899','#14b8a6','#8b5cf6','#ef4444'];
+const OTHER = { name: '기타', color: '#9ca3af', keywords: [] };
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const URL_RE = /https?:\/\/[^\s<>"']+/g;
+
+/* ========================= 불러오기 ========================= */
+async function load(manual) {
+  if (S.loading) return;
+  S.loading = true;
+  if (manual) $('#refreshBtn').classList.add('spin');
+  try {
+    const d = await call('getDashboardData');
+    onData(d);
+    setLive(true);
+  } catch (e) {
+    setLive(false);
+    console.error(e);
+    if (manual) toast('불러오기 실패: ' + (e && e.message ? e.message : e));
+  } finally {
+    S.loading = false;
+    $('#refreshBtn').classList.remove('spin');
+    schedule();
+  }
+}
+function schedule() {
+  clearTimeout(S.timer);
+  S.timer = setTimeout(() => document.hidden ? schedule() : load(false), S.refresh * 1000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
+
+function setLive(ok) {
+  $('#live').classList.toggle('off', !ok);
+  $('#liveText').textContent = ok ? `실시간 연동 (${S.refresh}초)` : '연결 끊김 — 재시도 중';
+}
+
+function onData(d) {
+  S.refresh = Math.max(3, Number(d.config.refreshSeconds) || 5);
+  if (!S.configured) applyConfig(d.config);
+  $('#syncTime').textContent = fmtFull(new Date());
+
+  const sig = d.rows.length + ':' + d.rows.map(r => r.id + '|' + r.a.join('|')).join('').length + ':' + d.questions.join('|');
+  if (sig === S.sig) return;               // 변화 없으면 다시 그리지 않음
+
+  const ids = d.rows.map(r => r.id);
+  if (S.seen) {
+    const fresh = ids.filter(id => !S.seen.has(id));
+    if (fresh.length) {
+      fresh.forEach(id => S.newIds.add(id));
+      toast(`새 응답 ${fresh.length}건이 반영되었습니다 ✨`);
+      setTimeout(() => { fresh.forEach(id => S.newIds.delete(id)); renderList(); }, 15000);
+    }
+  }
+  S.seen = new Set(ids);
+  S.sig = sig;
+  S.data = d;
+  S.an = analyze(d);
+  renderAll();
+}
+
+function applyConfig(c) {
+  S.configured = true;
+  document.title = c.title;
+  $('#title').textContent = c.title;
+  $('#subtitle').textContent = c.subtitle || '';
+  if (c.formUrl) { $('#formBtn').href = c.formUrl; $('#formBtn').hidden = false; }
+  $('#addBtn').hidden = !c.allowSubmit;
+  $('#demoBanner').hidden = IS_GAS;
+}
+
+/* ========================= 분석 ========================= */
+const PARTICLES = ['에서는','으로는','이라고','했습니다','합니다','입니다','있습니다','했어요','해요','하였다','에서','으로','에게','까지','부터','하고','하는','하여','해서','하기','했다','한다','이다','들을','들이','들의','은','는','이','가','을','를','에','로','와','과','의','도','만','들'];
+const BASE_STOP = ['그리고','하지만','그래서','또한','등을','등의','이런','저런','그런','있다','없다','한다','합니다','해요','것을','것이','수가','때문','https','http','www','com','html','docs','google'];
+
+function tokenize(text, stop) {
+  const out = [];
+  String(text).replace(URL_RE, ' ').split(/[^0-9A-Za-z가-힣]+/).forEach(w => {
+    if (!w) return;
+    if (/[가-힣]/.test(w)) {
+      for (const p of PARTICLES) { if (w.length > p.length + 1 && w.endsWith(p)) { w = w.slice(0, -p.length); break; } }
+    }
+    if (w.length < 2 || /^\d+$/.test(w)) return;
+    if (stop.has(w.toLowerCase())) return;
+    out.push(w);
+  });
+  return out;
+}
+
+function analyze(d) {
+  const cfg = d.config;
+  const stop = new Set(BASE_STOP.concat(cfg.stopwords || []).map(s => s.toLowerCase()));
+  const clusters = (cfg.clusters || []).map((c, i) => ({ ...c, color: c.color || PALETTE[i % PALETTE.length], count: 0, kw: new Map() }));
+  const other = { ...OTHER, count: 0, kw: new Map() };
+
+  // 문항 유형 자동 판별: link / choice / text
+  const types = d.questions.map((q, i) => {
+    const vals = d.rows.map(r => (r.a[i] || '').trim()).filter(Boolean);
+    if (!vals.length) return 'text';
+    if (vals.filter(v => /^https?:\/\//.test(v)).length >= vals.length * 0.5) return 'link';
+    const distinct = new Set(vals).size;
+    const maxLen = vals.reduce((m, v) => Math.max(m, v.length), 0);
+    if (vals.length >= 3 && distinct <= 8 && distinct <= Math.max(2, vals.length * 0.6) && maxLen <= 30) return 'choice';
+    return 'text';
+  });
+
+  const freq = new Map(); // key -> {word, count}
+  const rows = d.rows.map(r => {
+    const textParts = r.a.filter((v, i) => types[i] === 'text' && v);
+    const all = r.a.join('\n');
+    const links = all.match(URL_RE) || [];
+    const toks = tokenize(textParts.join(' '), stop);
+    const uniq = new Map();
+    toks.forEach(t => { const k = t.toLowerCase(); if (!uniq.has(k)) uniq.set(k, t); });
+    uniq.forEach((w, k) => {
+      const f = freq.get(k) || { word: /[a-z]/i.test(w) && w.length <= 4 ? w.toUpperCase() : w, count: 0 };
+      f.count++; freq.set(k, f);
+    });
+    // 유형 분류: 키워드 포함 개수가 가장 많은 유형
+    const low = (all + ' ' + r.name).toLowerCase();
+    let best = other, bestScore = 0;
+    clusters.forEach(c => {
+      let s = 0;
+      c.keywords.forEach(k => { if (k && low.includes(String(k).toLowerCase())) s++; });
+      if (s > bestScore) { best = c; bestScore = s; }
+    });
+    best.count++;
+    uniq.forEach((w, k) => best.kw.set(k, (best.kw.get(k) || 0) + 1));
+    const longest = textParts.slice().sort((a, b) => b.length - a.length)[0] || '';
+    return { ...r, cluster: best.name, links, keys: [...uniq.keys()], text: low, gist: longest, len: all.length,
+             date: r.ts ? new Date(r.ts) : null };
+  });
+
+  // 행별 태그: 전체에서 많이 나온 순
+  rows.forEach(r => {
+    r.tags = r.keys.slice().sort((a, b) => freq.get(b).count - freq.get(a).count).slice(0, 4).map(k => freq.get(k).word);
+  });
+
+  const allClusters = clusters.concat(other.count ? [other] : []);
+  allClusters.forEach(c => {
+    c.topKw = [...c.kw.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => freq.get(k).word);
+  });
+
+  const choices = d.questions.map((q, i) => {
+    if (types[i] !== 'choice') return null;
+    const m = new Map();
+    rows.forEach(r => { const v = (r.a[i] || '').trim(); if (v) m.set(v, (m.get(v) || 0) + 1); });
+    const total = [...m.values()].reduce((a, b) => a + b, 0);
+    return { q, i, total, items: [...m.entries()].sort((a, b) => b[1] - a[1]) };
+  }).filter(Boolean);
+
+  const words = [...freq.entries()].map(([k, v]) => ({ key: k, word: v.word, count: v.count }))
+    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+
+  return { rows, types, clusters: allClusters, choices, words };
+}
+
+/* ========================= 렌더링 ========================= */
+function renderAll() {
+  renderFilters(); renderKPIs(); renderSummary(); renderCloud();
+  renderBar(); renderDonut(); renderChoices(); renderClusters(); renderList();
+}
+
+function renderFilters() {
+  const sel = $('#clusterSel');
+  const cur = S.cluster;
+  sel.innerHTML = '<option value="all">전체 유형</option>' +
+    S.an.clusters.map(c => `<option value="${esc(c.name)}">${esc(c.name)} (${c.count})</option>`).join('');
+  sel.value = S.an.clusters.some(c => c.name === cur) ? cur : 'all';
+  S.cluster = sel.value;
+}
+
+function renderKPIs() {
+  const rows = S.an.rows, n = rows.length;
+  const today = new Date().toDateString();
+  const todayN = rows.filter(r => r.date && r.date.toDateString() === today).length;
+  const names = new Set(rows.map(r => r.name).filter(x => x && x !== '익명'));
+  const linkN = rows.filter(r => r.links.length).length;
+  const linkRate = n ? Math.round(linkN / n * 100) : 0;
+  const top = S.an.clusters.slice().sort((a, b) => b.count - a.count)[0];
+  const topRate = n && top ? Math.round(top.count / n * 100) : 0;
+
+  // 날짜별 누적 (최근 14일)
+  const days = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - i); days.push(d); }
+  const daily = days.map(d => rows.filter(r => r.date && r.date >= d && r.date < new Date(d.getTime() + 864e5)).length);
+  let acc = n - daily.reduce((a, b) => a + b, 0); const cum = daily.map(v => (acc += v));
+
+  const card = (label, eng, num, unit, chip, chipCls, spark, color, right) => `
+    <div class="card kpi">
+      <div class="card-h"><div class="card-t">${label}</div>${right}</div>
+      <div class="label">${eng}</div>
+      <div class="val"><span class="num">${num}${unit}</span><span class="pill ${chipCls}">${chip}</span></div>
+      ${sparkline(spark, color)}
+    </div>`;
+  $('#kpis').innerHTML =
+    card('총 응답', 'TOTAL RESPONSES', n, '건', '실시간 누적', 'g', cum, '#6d5efc', '<span class="pill">LIVE</span>') +
+    card('오늘 응답', 'TODAY', todayN, '건', `최근 7일 ${daily.slice(-7).reduce((a,b)=>a+b,0)}건`, '', daily, '#8b5cf6', '<span class="sync">일별 추이</span>') +
+    card('참여자', 'PARTICIPANTS', names.size, '명', top ? `최다: ${top.name} ${topRate}%` : '-', 'g', cum.map((v,i)=>v*0.8+i), '#10b981', '<span class="sync">이름 기준</span>') +
+    card('자료 링크 공유율', 'RESOURCE SHARE RATE', linkRate, '%', `${linkN}건 첨부`, '', daily.map((v,i)=>v+(i%3)), '#3b82f6', `<span class="sync">${linkN}/${n}</span>`);
+}
+
+function sparkline(data, color) {
+  const W = 300, H = 56, max = Math.max(1, ...data), min = Math.min(...data);
+  const pts = data.map((v, i) => [i / Math.max(1, data.length - 1) * W, H - 6 - (v - min) / Math.max(1, max - min) * (H - 14)]);
+  let path = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], cx = (x0 + x1) / 2;
+    path += ` C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
+  }
+  const id = 'g' + Math.random().toString(36).slice(2, 8);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    <path d="${path} L${W},${H} L0,${H} Z" fill="url(#${id})"/>
+    <path d="${path}" fill="none" stroke="${color}" stroke-width="2.2"/></svg>`;
+}
+
+function renderSummary() {
+  const an = S.an, n = an.rows.length;
+  if (!n) { $('#summary').innerHTML = '<div class="empty">아직 응답이 없습니다. 설문에 첫 응답을 남겨 보세요!</div>'; return; }
+  const sorted = an.clusters.slice().sort((a, b) => b.count - a.count);
+  const top = sorted[0];
+  const kw = an.words.slice(0, 4).map(w => w.word);
+  const bullets = [];
+  if (kw.length) bullets.push(`가장 많이 언급된 키워드는 <b>${kw.map(esc).join(' · ')}</b> 입니다.`);
+  if (sorted[1] && sorted[1].count) bullets.push(`다음으로 <b>${esc(sorted[1].name)}</b>(${sorted[1].count}건) 유형이 많습니다.`);
+  an.choices.slice(0, 2).forEach(c => {
+    const [v, cnt] = c.items[0];
+    bullets.push(`'${esc(c.q)}' 문항에서는 <b>${esc(v)}</b> 응답이 ${Math.round(cnt / c.total * 100)}%로 가장 많습니다.`);
+  });
+  const withLink = an.rows.filter(r => r.links.length).length;
+  if (withLink) bullets.push(`${withLink}건의 응답에 참고 자료 링크가 함께 공유되었습니다.`);
+
+  const recent = an.rows.slice().sort(byNewest).slice(0, 3);
+  $('#summary').innerHTML = `
+    <span class="pill">⚡ 실시간 핵심 요약</span>
+    <h3>현재 총 ${n}건의 응답이 모였으며, '${esc(top.name)}'(${Math.round(top.count / n * 100)}%) 유형이 가장 두드러집니다.</h3>
+    <ul>${bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+    <div class="grid g3">${recent.map(r => `
+      <div class="mini">
+        <div class="who"><span>${esc(r.name)}</span><span class="pill" style="${clusterStyle(r.cluster)}">${esc(r.cluster)}</span></div>
+        <p>${esc(r.gist || r.a.filter(Boolean).join(' / '))}</p>
+      </div>`).join('')}</div>`;
+}
+
+function renderCloud() {
+  const words = S.an.words.slice(0, 45);
+  $('#cloudCount').textContent = `상위 ${words.length}개 키워드`;
+  if (!words.length) { $('#cloud').innerHTML = '<span class="sync">키워드가 아직 없습니다.</span>'; return; }
+  const max = words[0].count, min = words[words.length - 1].count;
+  const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const shuffled = words.slice().sort((a, b) => hash(a.key) - hash(b.key));
+  $('#cloud').innerHTML = shuffled.map(w => {
+    const t = max === min ? 0.5 : (w.count - min) / (max - min);
+    const size = 13 + Math.round(t * 22);
+    const color = t > 0.6 ? '#1f2937' : PALETTE[hash(w.key) % PALETTE.length];
+    return `<button data-kw="${esc(w.key)}" class="${S.keyword === w.key ? 'on' : ''}" style="font-size:${size}px;color:${color};font-weight:${t > .4 ? 800 : 600}">${esc(w.word)}<sup>${w.count}</sup></button>`;
+  }).join('');
+}
+
+function renderBar() {
+  const cs = S.an.clusters;
+  if (!cs.length) { $('#barChart').innerHTML = ''; return; }
+  const W = 600, H = 260, pad = { l: 34, r: 10, t: 16, b: 44 };
+  const max = Math.max(1, ...cs.map(c => c.count));
+  const step = niceStep(max), top = Math.ceil(max / step) * step;
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b, bw = Math.min(64, iw / cs.length * 0.56);
+  let g = '';
+  for (let v = 0; v <= top; v += step) {
+    const y = pad.t + ih - v / top * ih;
+    g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="#eef0f5"/><text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#9ca3af">${v}</text>`;
+  }
+  cs.forEach((c, i) => {
+    const cx = pad.l + iw / cs.length * (i + .5), h = c.count / top * ih, y = pad.t + ih - h;
+    g += `<rect x="${cx - bw / 2}" y="${y}" width="${bw}" height="${Math.max(0, h)}" rx="6" fill="${c.color}"><title>${esc(c.name)}: ${c.count}건</title></rect>`;
+    if (c.count) g += `<text x="${cx}" y="${y - 5}" text-anchor="middle" font-size="12" font-weight="700" fill="#374151">${c.count}</text>`;
+    g += `<text x="${cx}" y="${H - pad.b + 18}" text-anchor="middle" font-size="11" fill="#6b7280">${esc(shorten(c.name, 9))}</text>`;
+  });
+  $('#barChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+
+function renderDonut() {
+  const n = S.an.rows.length;
+  let cs = S.an.clusters.filter(c => c.count).sort((a, b) => b.count - a.count);
+  if (cs.length > 5) {
+    const rest = cs.slice(4).reduce((a, c) => a + c.count, 0);
+    cs = cs.slice(0, 4).concat([{ name: '그 외', color: '#cbd5e1', count: rest }]);
+  }
+  if (!n) { $('#donut').innerHTML = '<div class="empty">데이터 없음</div>'; return; }
+  const R = 78, C = 2 * Math.PI * R; let off = 0;
+  const segs = cs.map(c => {
+    const len = c.count / n * C;
+    const s = `<circle r="${R}" cx="110" cy="110" fill="none" stroke="${c.color}" stroke-width="34" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 110 110)"><title>${esc(c.name)} ${c.count}건</title></circle>`;
+    off += len; return s;
+  }).join('');
+  $('#donut').innerHTML = `<svg viewBox="0 0 220 220" style="max-height:240px">${segs}
+      <text x="110" y="106" text-anchor="middle" font-size="28" font-weight="800" fill="#111827">${n}</text>
+      <text x="110" y="128" text-anchor="middle" font-size="12" fill="#6b7280">전체 응답</text></svg>
+    <div class="legend">${cs.map(c => `<span><i style="background:${c.color}"></i>${esc(c.name)} ${Math.round(c.count / n * 100)}%</span>`).join('')}</div>`;
+}
+
+function renderChoices() {
+  const ch = S.an.choices;
+  $('#choiceCard').hidden = !ch.length;
+  $('#choices').innerHTML = ch.map(c => `
+    <div><div class="card-t" style="font-size:14px;margin-bottom:4px">${esc(c.q)}</div>
+    ${c.items.map(([v, cnt], i) => `
+      <div class="hbar"><div class="row"><span>${esc(v)}</span><b>${cnt}명 · ${Math.round(cnt / c.total * 100)}%</b></div>
+      <div class="track"><div class="fill" style="width:${cnt / c.total * 100}%;background:${PALETTE[i % PALETTE.length]}"></div></div></div>`).join('')}
+    </div>`).join('');
+}
+
+function renderClusters() {
+  const n = S.an.rows.length || 1;
+  $('#clusters').innerHTML = S.an.clusters.map(c => `
+    <div class="card cluster ${S.cluster === c.name ? 'on' : ''}" data-cluster="${esc(c.name)}">
+      <div class="card-h"><div class="name"><i style="background:${c.color}"></i>${esc(c.name)}</div>
+        <span class="pill" style="background:${c.color}1a;color:${c.color}">${c.count}건 · ${Math.round(c.count / n * 100)}%</span></div>
+      <div class="kw">${(c.topKw.length ? c.topKw : (c.keywords || []).slice(0, 4)).map(k => `<span class="tag">#${esc(k)}</span>`).join('')}</div>
+    </div>`).join('');
+}
+
+function filtered() {
+  const q = S.search.trim().toLowerCase();
+  let rows = S.an.rows.filter(r =>
+    (S.cluster === 'all' || r.cluster === S.cluster) &&
+    (!S.keyword || r.keys.includes(S.keyword)) &&
+    (!q || r.text.includes(q) || r.name.toLowerCase().includes(q)));
+  if (S.sort === 'new') rows.sort(byNewest);
+  else if (S.sort === 'old') rows.sort((a, b) => -byNewest(a, b));
+  else rows.sort((a, b) => b.len - a.len);
+  return rows;
+}
+
+function renderList() {
+  if (!S.an) return;
+  const rows = filtered();
+  $('#listCount').textContent = `${rows.length}건`;
+  const chips = [];
+  if (S.cluster !== 'all') chips.push(`<button class="chip-filter" data-clear="cluster">유형: ${esc(S.cluster)} ✕</button>`);
+  if (S.keyword) { const w = S.an.words.find(w => w.key === S.keyword); chips.push(`<button class="chip-filter" data-clear="keyword">#${esc(w ? w.word : S.keyword)} ✕</button>`); }
+  if (S.search) chips.push(`<button class="chip-filter" data-clear="search">검색: ${esc(S.search)} ✕</button>`);
+  $('#activeFilters').innerHTML = chips.join(' ');
+
+  if (!rows.length) { $('#list').innerHTML = '<div class="card empty" style="grid-column:1/-1">조건에 맞는 응답이 없습니다.</div>'; $('#moreBtn').hidden = true; return; }
+  const Q = S.data.questions, T = S.an.types;
+  $('#list').innerHTML = rows.slice(0, S.limit).map(r => {
+    const choiceBadges = r.a.map((v, i) => T[i] === 'choice' && v ? `<span class="pill g">${esc(v)}</span>` : '').join('');
+    const qa = r.a.map((v, i) => (!v || T[i] === 'link') ? '' :
+      `<div class="qa"><div class="q"><b>${i + 1}</b>${esc(Q[i])}</div><div class="a">${linkify(v)}</div></div>`).join('');
+    return `
+    <article class="card resp ${S.newIds.has(r.id) ? 'new' : ''}">
+      <div class="top">
+        <div><div class="nm">${esc(r.name)} ${S.newIds.has(r.id) ? '<span class="pill">NEW</span>' : ''}</div>
+        <div class="meta">${r.date ? fmtShort(r.date) : '시간 없음'} · 행 #${r.id}</div></div>
+        <div class="badges"><span class="pill" style="${clusterStyle(r.cluster)}">${esc(r.cluster)}</span>${choiceBadges}</div>
+      </div>
+      ${r.gist ? `<div class="gist"><b>핵심 내용:</b> ${esc(shorten(r.gist, 90))}</div>` : ''}
+      ${qa}
+      <div class="foot">
+        <div class="tags">${r.tags.map(t => `<button class="tag" data-kw="${esc(t.toLowerCase())}">#${esc(t)}</button>`).join('')}</div>
+        ${r.links.length ? `<a class="link-btn" href="${esc(r.links[0])}" target="_blank" rel="noopener">📎 자료 링크 열기</a>` : '<span class="sync">첨부 링크 없음</span>'}
+      </div>
+    </article>`;
+  }).join('');
+  $('#moreBtn').hidden = rows.length <= S.limit;
+}
+
+/* ========================= 유틸 ========================= */
+function byNewest(a, b) { return (b.date ? b.date.getTime() : b.id) - (a.date ? a.date.getTime() : a.id) || b.id - a.id; }
+function niceStep(max) { if (max <= 5) return 1; if (max <= 10) return 2; if (max <= 25) return 5; if (max <= 50) return 10; return Math.ceil(max / 5 / 10) * 10; }
+function shorten(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function clusterStyle(name) { const c = S.an.clusters.find(c => c.name === name); return c ? `background:${c.color}1a;color:${c.color}` : ''; }
+function linkify(v) {
+  return esc(v).replace(/https?:\/\/[^\s<>"']+/g, u => `<a href="${u}" target="_blank" rel="noopener" style="color:var(--accent)">${shorten(u, 50)}</a>`);
+}
+function pad2(n) { return String(n).padStart(2, '0'); }
+function fmtShort(d) { return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+function fmtFull(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; }
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+
+/* ========================= 이벤트 ========================= */
+$('#refreshBtn').onclick = () => { S.sig = ''; load(true); };
+$('#clusterSel').onchange = e => { S.cluster = e.target.value; S.limit = 24; renderClusters(); renderList(); };
+$('#sortSel').onchange = e => { S.sort = e.target.value; renderList(); };
+let searchT;
+$('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => { S.search = e.target.value; S.limit = 24; renderList(); }, 200); };
+$('#moreBtn').onclick = () => { S.limit += 24; renderList(); };
+
+document.addEventListener('click', e => {
+  const kw = e.target.closest('[data-kw]');
+  if (kw) {
+    S.keyword = S.keyword === kw.dataset.kw ? '' : kw.dataset.kw; S.limit = 24;
+    renderCloud(); renderList();
+    $('.list-head').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  const cl = e.target.closest('[data-cluster]');
+  if (cl) {
+    S.cluster = S.cluster === cl.dataset.cluster ? 'all' : cl.dataset.cluster;
+    $('#clusterSel').value = S.cluster; S.limit = 24;
+    renderClusters(); renderList(); return;
+  }
+  const clr = e.target.closest('[data-clear]');
+  if (clr) {
+    const k = clr.dataset.clear;
+    if (k === 'cluster') { S.cluster = 'all'; $('#clusterSel').value = 'all'; renderClusters(); }
+    if (k === 'keyword') { S.keyword = ''; renderCloud(); }
+    if (k === 'search') { S.search = ''; $('#search').value = ''; }
+    renderList();
+  }
+});
+
+/* ---------- 바로 등록 모달 ---------- */
+$('#addBtn').onclick = () => {
+  const d = S.data, ch = S.an ? S.an.choices : [];
+  const fields = [];
+  if (d.nameHeader) fields.push(`<div class="field"><label>${esc(d.nameHeader)}</label><input name="__name" maxlength="50"></div>`);
+  d.questions.forEach((q, i) => {
+    const c = ch.find(c => c.i === i);
+    if (c) {
+      fields.push(`<div class="field"><label>${esc(q)}</label><input name="q${i}" list="dl${i}"><datalist id="dl${i}">${c.items.map(([v]) => `<option value="${esc(v)}">`).join('')}</datalist></div>`);
+    } else if (S.an && S.an.types[i] === 'link') {
+      fields.push(`<div class="field"><label>${esc(q)}</label><input name="q${i}" type="url" placeholder="https://"></div>`);
+    } else {
+      fields.push(`<div class="field"><label>${esc(q)}</label><textarea name="q${i}"></textarea></div>`);
+    }
+  });
+  $('#fields').innerHTML = fields.join('');
+  $('#formErr').textContent = '';
+  $('#modalBg').classList.add('show');
+};
+$('#cancelBtn').onclick = () => $('#modalBg').classList.remove('show');
+$('#modalBg').onclick = e => { if (e.target.id === 'modalBg') $('#modalBg').classList.remove('show'); };
+$('#modal').onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const answers = {};
+  S.data.questions.forEach((q, i) => { answers[q] = (f.get('q' + i) || '').trim(); });
+  const btn = $('#saveBtn'); btn.disabled = true; btn.textContent = '저장 중…';
+  try {
+    const d = await call('submitResponse', { name: (f.get('__name') || '').trim(), answers });
+    $('#modalBg').classList.remove('show');
+    onData(d);
+  } catch (err) {
+    $('#formErr').textContent = (err && err.message) ? err.message : String(err);
+  } finally { btn.disabled = false; btn.textContent = '저장'; }
+};
+
+/* =========================================================
+   미리보기용 예시 데이터 (Apps Script에서는 사용되지 않음)
+   ========================================================= */
+const Demo = (() => {
+  const Q = ['자주 사용하는 AI·디지털 도구', '어떤 상황에서 활용하나요?', '구체적인 활용 방법', '참고 자료 링크', '현재 활용 정도'];
+  const now = Date.now(), h = 36e5;
+  const mk = (id, hoursAgo, name, a) => ({ id, ts: new Date(now - hoursAgo * h).toISOString(), name, a });
+  const rows = [
+    mk(2, 120, '바다쌤', ['ChatGPT', '수행평가 준비', '학생들이 쓴 초안을 ChatGPT로 피드백 받게 하고, 수정 전후를 비교하는 활동', '', '꾸준히 활용']),
+    mk(3, 96, '수학여행', ['패들렛', '모둠 토론 결과 공유', '모둠별 풀이 과정을 패들렛에 올리고 서로 댓글로 피드백', 'https://padlet.com/example', '꾸준히 활용']),
+    mk(4, 80, '별빛', ['Canva, 미리캔버스', '진로 포스터 제작', '진로 탐색 결과를 카드뉴스와 포스터로 제작해 갤러리 워크', '', '가끔 활용']),
+    mk(5, 60, '코딩요정', ['엔트리, 파이썬', '데이터 탐구 수업', '공공데이터를 내려받아 그래프로 시각화하고 결과를 발표', 'https://example.com/data-lesson', '꾸준히 활용']),
+    mk(6, 50, '영어마스터', ['Gemini', '영어 글쓰기', 'Gemini로 문법 오류를 찾고 스스로 고쳐 쓰게 하는 피드백 루틴', '', '꾸준히 활용']),
+    mk(7, 30, '퀴즈왕', ['띵커벨, 클래스카드', '형성평가', '수업 마무리 10분 퀴즈로 이해도를 확인하고 오답을 다시 설명', '', '가끔 활용']),
+    mk(8, 20, '담임샘', ['Claude', '업무 효율화', '가정통신문 초안과 학급경영 계획을 Claude로 정리', '', '시도해 봄']),
+    mk(9, 8, '과학쌤', ['ChatGPT, 패들렛', '실험 보고서 작성', 'ChatGPT로 실험 가설을 다듬고 패들렛에 결과를 공유', 'https://example.com/lab', '꾸준히 활용']),
+    mk(10, 3, '국어사랑', ['Suno', '시 감상 수업', '학생이 쓴 시를 Suno로 노래로 만들어 감상 활동', '', '시도해 봄']),
+    mk(11, 1, '역사탐험가', ['Gemini, Canva', '역사 인물 탐구', 'Gemini로 인물 인터뷰 질문을 만들고 Canva로 카드뉴스 제작', '', '가끔 활용'])
+  ];
+  const pending = mk(12, 0, '새내기쌤', ['ChatGPT', '수업 설계', 'ChatGPT로 수업 지도안 초안을 만들고 활동지를 생성', '', '시도해 봄']);
+  setTimeout(() => { pending.ts = new Date().toISOString(); rows.push(pending); }, 12000); // 실시간 반영 시연
+  const config = {
+    title: '설문 응답 실시간 대시보드',
+    subtitle: '구글 설문에 응답하면 시트에 자동 저장되고, 이 화면에 실시간으로 반영됩니다.',
+    formUrl: 'https://forms.google.com/', refreshSeconds: 5, allowSubmit: true,
+    clusters: [
+      { name: '생성형 AI 활용', color: '#6d5efc', keywords: ['chatgpt', 'gpt', 'gemini', 'claude', '생성형', '프롬프트', 'ai'] },
+      { name: '협업·공유', color: '#3b82f6', keywords: ['패들렛', 'padlet', '협업', '공유', '모둠', '토론', '갤러리'] },
+      { name: '평가·피드백', color: '#10b981', keywords: ['피드백', '평가', '퀴즈', '띵커벨', '클래스카드'] },
+      { name: '시각·멀티미디어 창작', color: '#f59e0b', keywords: ['canva', '캔바', '미리캔버스', '포스터', '카드뉴스', 'suno', '노래'] },
+      { name: '데이터·탐구·코딩', color: '#ec4899', keywords: ['데이터', '그래프', '엔트리', '파이썬', '탐구', '실험'] },
+      { name: '업무·학급경영', color: '#14b8a6', keywords: ['업무', '가정통신문', '학급경영', '지도안', '수업 설계'] }
+    ],
+    stopwords: ['수업', '학생', '활용', '사용', '이용', '통해', '활동']
+  };
+  return {
+    getDashboardData: () => ({ config, nameHeader: '닉네임', questions: Q, rows: rows.map(r => ({ ...r })), updatedAt: new Date().toISOString() }),
+    submitResponse: p => {
+      rows.push({ id: Math.max(12, ...rows.map(r => r.id)) + 1, ts: new Date().toISOString(), name: p.name || '익명', a: Q.map(q => p.answers[q] || '') });
+      return Demo.getDashboardData();
+    }
+  };
+})();
+
+load(false);
+</script>
+</body>
+</html>
